@@ -4,9 +4,10 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"hash"
+
 	e "github.com/MichaelFraser99/go-sd-jwt/v2/internal/error"
 	s "github.com/MichaelFraser99/go-sd-jwt/v2/internal/salt"
-	"hash"
 )
 
 // Disclosure this object represents a single disclosure in a SD-JWT.
@@ -128,15 +129,11 @@ func NewFromDisclosure(disclosure string) (*Disclosure, error) {
 			return nil, fmt.Errorf("%wkey value is not a string", e.ErrInvalidDisclosure)
 		}
 		d.Salt = salt
-		d.Key = String(key)
+		d.Key = new(key)
 		d.Value = dArray[2]
 	} else {
 		return nil, fmt.Errorf("%wunexpected contents: %s", e.ErrInvalidDisclosure, string(decoded))
 	}
 
 	return d, nil
-}
-
-func String(s string) *string {
-	return &s
 }

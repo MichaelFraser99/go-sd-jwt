@@ -35,6 +35,23 @@ type SdJwt struct {
 	rawPayload  string
 }
 
+type WithField interface {
+	Key() string
+	Value() any
+}
+
+type WithIat struct {
+	NowFunc func() int64
+}
+
+func (w WithIat) Key() string {
+	return "iat"
+}
+
+func (w WithIat) Value() any {
+	return w.NowFunc()
+}
+
 // New
 // Creates a new SD-JWT from a JWT format token.
 // The token is validated inline with the SD-JWT specification.
@@ -75,24 +92,32 @@ func (s *SdJwt) Token() (*string, error) {
 	}
 	b64Body := base64.RawURLEncoding.EncodeToString(bodyBytes)
 
-	disclosureString := ""
+	var disclosureString strings.Builder
 	for _, d := range s.Disclosures {
-		disclosureString += fmt.Sprintf("%s~", d.EncodedValue)
+		disclosureString.WriteString(d.EncodedValue + "~")
 	}
 
-	tokenString := fmt.Sprintf("%s.%s.%s~%s", b64Head, b64Body, s.Signature, disclosureString)
+	tokenString := fmt.Sprintf("%s.%s.%s~%s", b64Head, b64Body, s.Signature, disclosureString.String())
 
 	if s.KbJwt != nil {
 		tokenString += s.KbJwt.Token
 	}
 
-	return utils.Pointer(tokenString), nil
+	return new(tokenString), nil
 }
 
 // AddKeyBindingJwt This method adds a keybinding jwt signed with the provided signer interface and hash
 // If the provided hash does not match the hash algorithm specified in the SD Jwt (or isn't sha256 if no _sd_alg claim present), an error will be thrown
 // The sd_hash value will be set based off of all disclosures present in the current sd jwt object
 func (s *SdJwt) AddKeyBindingJwt(signer crypto.Signer, h crypto.Hash, alg, aud, nonce string) error {
+	return s.AddKeyBindingJwtWith(signer, h, alg, aud, nonce)
+}
+
+// AddKeyBindingJwtWith This method adds a keybinding jwt signed with the provided signer interface and hash.
+// Additional fields may be added or overridden by providing WithField implementations.
+// If the provided hash does not match the hash algorithm specified in the SD Jwt (or isn't sha256 if no _sd_alg claim present), an error will be thrown
+// The sd_hash value will be set based off of all disclosures present in the current sd jwt object
+func (s *SdJwt) AddKeyBindingJwtWith(signer crypto.Signer, h crypto.Hash, alg, aud, nonce string, additionalFields ...WithField) error {
 	if s.KbJwt != nil {
 		return errors.New("key binding jwt already exists")
 	}
@@ -126,12 +151,12 @@ func (s *SdJwt) AddKeyBindingJwt(signer crypto.Signer, h crypto.Hash, alg, aud, 
 	b64SdBody := make([]byte, base64.RawURLEncoding.EncodedLen(len(bSdBody)))
 	base64.RawURLEncoding.Encode(b64SdBody, bSdBody)
 
-	disclosureString := ""
+	var disclosureString strings.Builder
 	for _, d := range s.Disclosures {
-		disclosureString += d.EncodedValue + "~"
+		disclosureString.WriteString(d.EncodedValue + "~")
 	}
 
-	fullToken := fmt.Sprintf("%s.%s.%s~%s", string(b64SdHead), string(b64SdBody), s.Signature, disclosureString)
+	fullToken := fmt.Sprintf("%s.%s.%s~%s", string(b64SdHead), string(b64SdBody), s.Signature, disclosureString.String())
 	hasher := h.New()
 	hasher.Write([]byte(fullToken))
 	hashedToken := hasher.Sum(nil)
@@ -139,11 +164,20 @@ func (s *SdJwt) AddKeyBindingJwt(signer crypto.Signer, h crypto.Hash, alg, aud, 
 	b64SdHash := make([]byte, base64.RawURLEncoding.EncodedLen(len(hashedToken)))
 	base64.RawURLEncoding.Encode(b64SdHash, hashedToken)
 
+	extras := map[string]any{}
+
+	for _, d := range additionalFields {
+		if d != nil {
+			extras[d.Key()] = d.Value()
+		}
+	}
+
 	kbJwt := kbjwt.KbJwt{
-		Iat:    utils.Pointer(time.Now().Unix()),
-		Aud:    utils.Pointer(aud),
-		Nonce:  utils.Pointer(nonce),
-		SdHash: utils.Pointer(string(b64SdHash)),
+		Iat:              new(time.Now().Unix()),
+		Aud:              new(aud),
+		Nonce:            new(nonce),
+		SdHash:           new(string(b64SdHash)),
+		AdditionalFields: extras,
 	}
 
 	bKbHead, err := json.Marshal(kbHead)
@@ -157,6 +191,9 @@ func (s *SdJwt) AddKeyBindingJwt(signer crypto.Signer, h crypto.Hash, alg, aud, 
 	bKbBody, err := json.Marshal(kbJwt)
 	if err != nil {
 		return fmt.Errorf("error marshalling kb-jwt body: %w", err)
+	}
+	if err := json.Unmarshal(bKbBody, &kbJwt); err != nil {
+		return fmt.Errorf("invalid kb-jwt body: %w", err)
 	}
 
 	b64KbBody := make([]byte, base64.RawURLEncoding.EncodedLen(len(bKbBody)))
@@ -274,7 +311,7 @@ func (s *SdJwt) GetDisclosedClaims() (map[string]any, error) {
 			base64HashedDisclosureBytes := make([]byte, base64.RawURLEncoding.EncodedLen(len(hashedDisclosures)))
 			base64.RawURLEncoding.Encode(base64HashedDisclosureBytes, hashedDisclosures)
 
-			found, err := utils.ValidateSDClaims(utils.PointerMap(bodyMap), &d, string(base64HashedDisclosureBytes))
+			found, err := utils.ValidateSDClaims(new(bodyMap), &d, string(base64HashedDisclosureBytes))
 			if err != nil {
 				return nil, err
 			}

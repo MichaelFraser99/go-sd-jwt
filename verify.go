@@ -8,10 +8,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MichaelFraser99/go-jose/jwa"
 	"github.com/MichaelFraser99/go-jose/jwk"
 	"github.com/MichaelFraser99/go-jose/jws"
-	josemodel "github.com/MichaelFraser99/go-jose/model"
-
 	e "github.com/MichaelFraser99/go-sd-jwt/v2/internal/error"
 )
 
@@ -75,12 +74,12 @@ func (s *SdJwt) verifyIssuerSignature(issuerKey crypto.PublicKey) error {
 		return fmt.Errorf("%wmissing or invalid 'alg' in header", e.ErrInvalidToken)
 	}
 
-	alg := josemodel.GetAlgorithm(algStr)
-	if alg == nil {
+	alg := jwa.GetAlgorithm(algStr)
+	if alg == jwa.Unknown {
 		return fmt.Errorf("%wunsupported algorithm: %s", e.ErrInvalidToken, algStr)
 	}
 
-	validator, err := jws.GetValidator(*alg, issuerKey)
+	validator, err := jws.GetValidator(alg, issuerKey)
 	if err != nil {
 		return fmt.Errorf("%wfailed to create signature validator: %w", e.ErrInvalidToken, err)
 	}
@@ -169,12 +168,12 @@ func (s *SdJwt) verifyKBJwtSignature() error {
 		return fmt.Errorf("%wmissing or invalid 'alg' in kb-jwt header", e.ErrInvalidToken)
 	}
 
-	kbAlg := josemodel.GetAlgorithm(kbAlgStr)
-	if kbAlg == nil {
+	kbAlg := jwa.GetAlgorithm(kbAlgStr)
+	if kbAlg == jwa.Unknown {
 		return fmt.Errorf("%wunsupported kb-jwt algorithm: %s", e.ErrInvalidToken, kbAlgStr)
 	}
 
-	validator, err := jws.GetValidator(*kbAlg, holderKey)
+	validator, err := jws.GetValidator(kbAlg, holderKey)
 	if err != nil {
 		return fmt.Errorf("%wfailed to create kb-jwt signature validator: %w", e.ErrInvalidToken, err)
 	}

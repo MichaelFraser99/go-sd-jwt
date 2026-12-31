@@ -4,16 +4,69 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	e "github.com/MichaelFraser99/go-sd-jwt/v2/internal/error"
+	"maps"
 	"strings"
+
+	e "github.com/MichaelFraser99/go-sd-jwt/v2/internal/error"
 )
 
 type KbJwt struct {
-	Iat    *int64  `json:"iat"`
-	Aud    *string `json:"aud"`
-	Nonce  *string `json:"nonce"`
-	SdHash *string `json:"sd_hash"`
-	Token  string  `json:"-"`
+	Iat              *int64         `json:"iat"`
+	Aud              *string        `json:"aud"`
+	Nonce            *string        `json:"nonce"`
+	SdHash           *string        `json:"sd_hash"`
+	Token            string         `json:"-"`
+	AdditionalFields map[string]any `json:"-"`
+}
+
+func (k *KbJwt) UnmarshalJSON(data []byte) error {
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+
+	decoded := *k
+	surfaced := map[string]any{
+		"iat":     &decoded.Iat,
+		"aud":     &decoded.Aud,
+		"nonce":   &decoded.Nonce,
+		"sd_hash": &decoded.SdHash,
+	}
+	for key, target := range surfaced {
+		value, ok := raw[key]
+		if !ok {
+			continue
+		}
+		if err := json.Unmarshal(value, target); err != nil {
+			return fmt.Errorf("invalid %s field: %w", key, err)
+		}
+		delete(raw, key)
+	}
+
+	decoded.AdditionalFields = nil
+	if len(raw) > 0 {
+		decoded.AdditionalFields = make(map[string]any, len(raw))
+		for key, value := range raw {
+			var v any
+			if err := json.Unmarshal(value, &v); err != nil {
+				return fmt.Errorf("invalid %s field: %w", key, err)
+			}
+			decoded.AdditionalFields[key] = v
+		}
+	}
+
+	*k = decoded
+	return nil
+}
+
+func (k KbJwt) MarshalJSON() ([]byte, error) {
+	out := make(map[string]any, len(k.AdditionalFields)+4)
+	out["iat"] = k.Iat
+	out["aud"] = k.Aud
+	out["nonce"] = k.Nonce
+	out["sd_hash"] = k.SdHash
+	maps.Copy(out, k.AdditionalFields)
+	return json.Marshal(out)
 }
 
 func NewFromToken(token string) (*KbJwt, error) {
