@@ -7,7 +7,7 @@ import (
 )
 
 func TestNewFromObject(t *testing.T) {
-	disclosure, err := NewFromObject("family_name", "Möbius", String("_26bc4LT-ac6q2KI6cBW5es"))
+	disclosure, err := NewFromObject("family_name", "Möbius", new("_26bc4LT-ac6q2KI6cBW5es"))
 	if err != nil {
 		t.Fatalf("no error expected: %s", err.Error())
 	}
@@ -34,7 +34,7 @@ func TestNewFromObject(t *testing.T) {
 }
 
 func TestNewFromArrayElement(t *testing.T) {
-	disclosure, err := NewFromArrayElement("FR", String("lklxF5jMYlGTPUovMNIvCA"))
+	disclosure, err := NewFromArrayElement("FR", new("lklxF5jMYlGTPUovMNIvCA"))
 	if err != nil {
 		t.Fatalf("no error expected: %s", err.Error())
 	}

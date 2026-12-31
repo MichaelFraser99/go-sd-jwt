@@ -3,38 +3,17 @@ Package go_sd_jwt provides a library for creating and validating SD-JWTs. The
 resulting SdJwt object exposes methods for retrieving the claims and disclosures
 as well as retrieving all disclosed claims in line with the specification.
 
-For more information on SD-JWTs, see the [Selective Disclosure JWTs Specification](https://datatracker.ietf.org/doc/draft-ietf-oauth-selective-disclosure-jwt/)
+For more information on SD-JWTs, see [RFC 9901: Selective Disclosure for JSON Web Tokens](https://www.rfc-editor.org/rfc/rfc9901.html)
 
 Also see: [sdjwt.org](https://sdjwt.org/) for a playground powered by this module
 
 ## Requirements
-- Go 1.24 or higher
+- Go 1.27 or higher
 
 ## Installation
 ```bash
 go get github.com/MichaelFraser99/go-sd-jwt/v2
 ```
-
-## Functions
-### Pointer
-```go
-func Pointer[T comparable](t T) *T
-```
-Pointer is a helper method that returns a pointer to the given value.
-
-
-### PointerMap
-```go
-func PointerMap(m map[string]any) *map[string]any
-```
-PointerMap is a helper method that returns a pointer to the given map.
-
-### PointerSlice
-```go
-func PointerSlice(s []any) *[]any
-```
-PointerSlice is a helper method that returns a pointer to the given slice.
-
 
 ## Types
 ### Disclosure
@@ -64,7 +43,7 @@ func NewFromDisclosure(disclosure string) (*Disclosure, error)
 NewFromDisclosure creates a Disclosure object from the provided encoded disclosure string
 
 ```go
-func (d *Disclosure) Hash(hash hash.Hash)
+func (d *Disclosure) Hash(hash hash.Hash) []byte
 ```
 Hash returns the digest bytes of the current disclosure using the provided hash
 
@@ -112,7 +91,28 @@ name for a non-array digest)
 func (s *SdJwt) AddKeyBindingJwt(signer crypto.Signer, h crypto.Hash, alg, aud, nonce string) error
 ```
 AddKeyBindingJwt signs and adds a key binding jwt to the sd-jwt object
-complete with sd_hash claim for the currently specifed disclosures
+complete with sd_hash claim for the currently specified disclosures
+
+```go
+func (s *SdJwt) AddKeyBindingJwtWith(signer crypto.Signer, h crypto.Hash, alg, aud, nonce string, additionalFields ...WithField) error
+```
+AddKeyBindingJwtWith behaves as AddKeyBindingJwt but accepts additional fields to include in the key binding jwt.
+Additional fields take precedence over the default iat, aud, nonce and sd_hash claims
+
+```go
+type WithField interface {
+    Key() string
+    Value() any
+}
+```
+WithField represents a single claim to add to a key binding jwt. Implement this to provide custom claims
+
+```go
+type WithIat struct {
+    NowFunc func() int64
+}
+```
+WithIat is a WithField implementation that overrides the iat claim with the value returned by NowFunc
 
 ```go
 func (s *SdJwt) Token() (*string, error)
@@ -162,5 +162,5 @@ Contains examples of:
 
 ### Errors
 This package defines the following errors:
-- InvalidToken - The provided token is malformed in some way
-- InvalidDisclosure - The provided disclosure is malformed or invalid in some way
+- ErrInvalidToken - The provided token is malformed in some way
+- ErrInvalidDisclosure - The provided disclosure is malformed or invalid in some way

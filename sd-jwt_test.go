@@ -9,15 +9,17 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MichaelFraser99/go-jose/jwa"
 	"github.com/MichaelFraser99/go-jose/jws"
 	"github.com/MichaelFraser99/go-jose/model"
 	go_sd_jwt "github.com/MichaelFraser99/go-sd-jwt/v2"
-	"github.com/MichaelFraser99/go-sd-jwt/v2/disclosure"
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+const kbTestToken = "eyJhbGciOiAiRVMyNTYifQ.eyJfc2QiOiBbIi1hU3puSWQ5bVdNOG9jdVFvbENsbHN4VmdncTEtdkhXNE90bmhVdFZtV3ciLCAiSUticllObjN2QTdXRUZyeXN2YmRCSmpERFVfRXZRSXIwVzE4dlRScFVTZyIsICJvdGt4dVQxNG5CaXd6TkozTVBhT2l0T2w5cFZuWE9hRUhhbF94a3lOZktJIl0sICJpc3MiOiAiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20iLCAiaWF0IjogMTY4MzAwMDAwMCwgImV4cCI6IDE4ODMwMDAwMDAsICJ2ZXJpZmllZF9jbGFpbXMiOiB7InZlcmlmaWNhdGlvbiI6IHsiX3NkIjogWyI3aDRVRTlxU2N2REtvZFhWQ3VvS2ZLQkpwVkJmWE1GX1RtQUdWYVplM1NjIiwgInZUd2UzcmFISUZZZ0ZBM3hhVUQyYU14Rno1b0RvOGlCdTA1cUtsT2c5THciXSwgInRydXN0X2ZyYW1ld29yayI6ICJkZV9hbWwiLCAiZXZpZGVuY2UiOiBbeyIuLi4iOiAidFlKMFREdWN5WlpDUk1iUk9HNHFSTzV2a1BTRlJ4RmhVRUxjMThDU2wzayJ9XX0sICJjbGFpbXMiOiB7Il9zZCI6IFsiUmlPaUNuNl93NVpIYWFka1FNcmNRSmYwSnRlNVJ3dXJSczU0MjMxRFRsbyIsICJTXzQ5OGJicEt6QjZFYW5mdHNzMHhjN2NPYW9uZVJyM3BLcjdOZFJtc01vIiwgIldOQS1VTks3Rl96aHNBYjlzeVdPNklJUTF1SGxUbU9VOHI4Q3ZKMGNJTWsiLCAiV3hoX3NWM2lSSDliZ3JUQkppLWFZSE5DTHQtdmpoWDFzZC1pZ09mXzlsayIsICJfTy13SmlIM2VuU0I0Uk9IbnRUb1FUOEptTHR6LW1oTzJmMWM4OVhvZXJRIiwgImh2RFhod21HY0pRc0JDQTJPdGp1TEFjd0FNcERzYVUwbmtvdmNLT3FXTkUiXX19LCAiX3NkX2FsZyI6ICJzaGEtMjU2In0.kbfpTas9_-dLMgyeUxIXuBGLtCZUO2bG9JA7v73ebzpX1LA5MBtQsyZZut-Bm3_TW8sTqLCDPUN4ZC5pKCyQig~WyIyR0xDNDJzS1F2ZUNmR2ZyeU5STjl3IiwgInRpbWUiLCAiMjAxMi0wNC0yM1QxODoyNVoiXQ~WyJQYzMzSk0yTGNoY1VfbEhnZ3ZfdWZRIiwgeyJfc2QiOiBbIjl3cGpWUFd1RDdQSzBuc1FETDhCMDZsbWRnVjNMVnliaEh5ZFFwVE55TEkiLCAiRzVFbmhPQU9vVTlYXzZRTU52ekZYanBFQV9SYy1BRXRtMWJHX3djYUtJayIsICJJaHdGcldVQjYzUmNacTl5dmdaMFhQYzdHb3doM08ya3FYZUJJc3dnMUI0IiwgIldweFE0SFNvRXRjVG1DQ0tPZURzbEJfZW11Y1lMejJvTzhvSE5yMWJFVlEiXX1d~WyJlSThaV205UW5LUHBOUGVOZW5IZGhRIiwgIm1ldGhvZCIsICJwaXBwIl0~WyJHMDJOU3JRZmpGWFE3SW8wOXN5YWpBIiwgImdpdmVuX25hbWUiLCAiTWF4Il0~WyJsa2x4RjVqTVlsR1RQVW92TU5JdkNBIiwgImZhbWlseV9uYW1lIiwgIk1cdTAwZmNsbGVyIl0~WyJ5MXNWVTV3ZGZKYWhWZGd3UGdTN1JRIiwgImFkZHJlc3MiLCB7ImxvY2FsaXR5IjogIk1heHN0YWR0IiwgInBvc3RhbF9jb2RlIjogIjEyMzQ0IiwgImNvdW50cnkiOiAiREUiLCAic3RyZWV0X2FkZHJlc3MiOiAiV2VpZGVuc3RyYVx1MDBkZmUgMjIifV0~"
 
 func TestMain(m *testing.M) {
 	os.Exit(m.Run())
@@ -645,7 +647,7 @@ func TestNewFromComponentsKbJwt(t *testing.T) {
 		"kb-jwt": "eyJhbGciOiAiRVMyNTYiLCAidHlwIjogImtiK2p3dCJ9.eyJub25jZSI6ICIxMjM0NTY3ODkwIiwgImF1ZCI6ICJodHRwczovL3ZlcmlmaWVyLmV4YW1wbGUub3JnIiwgImlhdCI6IDE3MDIzMTYwMTUsICJzZF9oYXNoIjogIm5ZY09YeVA0M3Y5c3pLcnluX2tfNEdrUnJfajNTVEhoTlNTLWkxRHVhdW8ifQ.12Qymun2geGbkYOwiV-DUVfS-zBBKqNe83yNbxM45J93bno-oM7mph3L1-rPa4lFKQ04wB-T9rU3uAZnBAan5g",
 	}
 
-	sdJwt, err := go_sd_jwt.NewFromComponents(token["protected"].(string), token["payload"].(string), token["signature"].(string), token["disclosures"].([]string), disclosure.String(token["kb-jwt"].(string)))
+	sdJwt, err := go_sd_jwt.NewFromComponents(token["protected"].(string), token["payload"].(string), token["signature"].(string), token["disclosures"].([]string), new(token["kb-jwt"].(string)))
 
 	if err != nil {
 		t.Fatalf("error should be nil: %s", err.Error())
@@ -721,7 +723,7 @@ func TestNewFromComponentsWrongKbJwt(t *testing.T) {
 		"kb-jwt": "eyJhbGciOiAiRVMyNTYiLCAidHlwIjogImtiK2p3dCJ9.eyJub25jZSI6ICIxMjM0NTY3ODkwIiwgImF1ZCI6ICJodHRwczovL3ZlcmlmaWVyLmV4YW1wbGUub3JnIiwgImlhdCI6IDE3MDIzMTYwMTUsICJzZF9oYXNoIjogImltREJmRW9QUWRrdWNBUDdTR0FHQWJaQ1lzYjVVM2w5VkZERVRUSjllUVEifQ.CREhV5QqVLe6B1AEgLKFJ2xiTvuINxNlNjYR1hZEZDS0Ixm1gxKHHVRtxrOcuHxv9kO9QRxV4ZQtThjnYavUgg",
 	}
 
-	sdJwt, err := go_sd_jwt.NewFromComponents(token["protected"].(string), token["payload"].(string), token["signature"].(string), token["disclosures"].([]string), disclosure.String(token["kb-jwt"].(string)))
+	sdJwt, err := go_sd_jwt.NewFromComponents(token["protected"].(string), token["payload"].(string), token["signature"].(string), token["disclosures"].([]string), new(token["kb-jwt"].(string)))
 
 	if err == nil {
 		t.Fatalf("error should be not nil")
@@ -743,7 +745,7 @@ func TestSdJwt_AddKeyBindingJwt(t *testing.T) {
 		t.Fatalf("no kb jwt should yet exist")
 	}
 
-	signer, err := jws.GetSigner(model.RS256, &model.Opts{BitSize: 2048})
+	signer, err := jws.GetSigner(jwa.RS256, &model.Opts{BitSize: 2048})
 	if err != nil {
 		t.Fatalf("failed to get signer %s", err.Error())
 	}
@@ -789,13 +791,13 @@ func TestSdJwt_AddKeyBindingJwt(t *testing.T) {
 }
 
 func TestSdJwt_AddKeyBindingJwt_SignatureVerifiable(t *testing.T) {
-	token := "eyJhbGciOiAiRVMyNTYifQ.eyJfc2QiOiBbIi1hU3puSWQ5bVdNOG9jdVFvbENsbHN4VmdncTEtdkhXNE90bmhVdFZtV3ciLCAiSUticllObjN2QTdXRUZyeXN2YmRCSmpERFVfRXZRSXIwVzE4dlRScFVTZyIsICJvdGt4dVQxNG5CaXd6TkozTVBhT2l0T2w5cFZuWE9hRUhhbF94a3lOZktJIl0sICJpc3MiOiAiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20iLCAiaWF0IjogMTY4MzAwMDAwMCwgImV4cCI6IDE4ODMwMDAwMDAsICJ2ZXJpZmllZF9jbGFpbXMiOiB7InZlcmlmaWNhdGlvbiI6IHsiX3NkIjogWyI3aDRVRTlxU2N2REtvZFhWQ3VvS2ZLQkpwVkJmWE1GX1RtQUdWYVplM1NjIiwgInZUd2UzcmFISUZZZ0ZBM3hhVUQyYU14Rno1b0RvOGlCdTA1cUtsT2c5THciXSwgInRydXN0X2ZyYW1ld29yayI6ICJkZV9hbWwiLCAiZXZpZGVuY2UiOiBbeyIuLi4iOiAidFlKMFREdWN5WlpDUk1iUk9HNHFSTzV2a1BTRlJ4RmhVRUxjMThDU2wzayJ9XX0sICJjbGFpbXMiOiB7Il9zZCI6IFsiUmlPaUNuNl93NVpIYWFka1FNcmNRSmYwSnRlNVJ3dXJSczU0MjMxRFRsbyIsICJTXzQ5OGJicEt6QjZFYW5mdHNzMHhjN2NPYW9uZVJyM3BLcjdOZFJtc01vIiwgIldOQS1VTks3Rl96aHNBYjlzeVdPNklJUTF1SGxUbU9VOHI4Q3ZKMGNJTWsiLCAiV3hoX3NWM2lSSDliZ3JUQkppLWFZSE5DTHQtdmpoWDFzZC1pZ09mXzlsayIsICJfTy13SmlIM2VuU0I0Uk9IbnRUb1FUOEptTHR6LW1oTzJmMWM4OVhvZXJRIiwgImh2RFhod21HY0pRc0JDQTJPdGp1TEFjd0FNcERzYVUwbmtvdmNLT3FXTkUiXX19LCAiX3NkX2FsZyI6ICJzaGEtMjU2In0.kbfpTas9_-dLMgyeUxIXuBGLtCZUO2bG9JA7v73ebzpX1LA5MBtQsyZZut-Bm3_TW8sTqLCDPUN4ZC5pKCyQig~WyIyR0xDNDJzS1F2ZUNmR2ZyeU5STjl3IiwgInRpbWUiLCAiMjAxMi0wNC0yM1QxODoyNVoiXQ~WyJQYzMzSk0yTGNoY1VfbEhnZ3ZfdWZRIiwgeyJfc2QiOiBbIjl3cGpWUFd1RDdQSzBuc1FETDhCMDZsbWRnVjNMVnliaEh5ZFFwVE55TEkiLCAiRzVFbmhPQU9vVTlYXzZRTU52ekZYanBFQV9SYy1BRXRtMWJHX3djYUtJayIsICJJaHdGcldVQjYzUmNacTl5dmdaMFhQYzdHb3doM08ya3FYZUJJc3dnMUI0IiwgIldweFE0SFNvRXRjVG1DQ0tPZURzbEJfZW11Y1lMejJvTzhvSE5yMWJFVlEiXX1d~WyJlSThaV205UW5LUHBOUGVOZW5IZGhRIiwgIm1ldGhvZCIsICJwaXBwIl0~WyJHMDJOU3JRZmpGWFE3SW8wOXN5YWpBIiwgImdpdmVuX25hbWUiLCAiTWF4Il0~WyJsa2x4RjVqTVlsR1RQVW92TU5JdkNBIiwgImZhbWlseV9uYW1lIiwgIk1cdTAwZmNsbGVyIl0~WyJ5MXNWVTV3ZGZKYWhWZGd3UGdTN1JRIiwgImFkZHJlc3MiLCB7ImxvY2FsaXR5IjogIk1heHN0YWR0IiwgInBvc3RhbF9jb2RlIjogIjEyMzQ0IiwgImNvdW50cnkiOiAiREUiLCAic3RyZWV0X2FkZHJlc3MiOiAiV2VpZGVuc3RyYVx1MDBkZmUgMjIifV0~"
+	token := kbTestToken
 	sdJwt, err := go_sd_jwt.New(token)
 	if err != nil {
 		t.Fatalf("no error should be thrown: %s", err.Error())
 	}
 
-	signer, err := jws.GetSigner(model.ES256, nil)
+	signer, err := jws.GetSigner(jwa.ES256, nil)
 	if err != nil {
 		t.Fatalf("failed to get signer: %s", err.Error())
 	}
@@ -829,7 +831,7 @@ func TestSdJwt_AddKeyBindingJwt_SignatureVerifiable(t *testing.T) {
 		t.Fatal("kb-jwt signature should be valid but verification failed")
 	}
 
-	wrongSigner, err := jws.GetSigner(model.ES256, nil)
+	wrongSigner, err := jws.GetSigner(jwa.ES256, nil)
 	if err != nil {
 		t.Fatalf("failed to get wrong signer: %s", err.Error())
 	}
@@ -926,5 +928,97 @@ func TestSDJwtWithNullValues(t *testing.T) {
 
 	if claims["nullfield"] != nil {
 		t.Error("null field should remain nil")
+	}
+}
+
+type testField struct {
+	key   string
+	value any
+}
+
+func (f testField) Key() string { return f.key }
+func (f testField) Value() any  { return f.value }
+
+func TestSdJwt_AddKeyBindingJwtWith(t *testing.T) {
+	tests := map[string]struct {
+		fields   []go_sd_jwt.WithField
+		validate func(t *testing.T, sdJwt *go_sd_jwt.SdJwt, body map[string]any, err error)
+	}{
+		"no additional fields": {
+			validate: func(t *testing.T, sdJwt *go_sd_jwt.SdJwt, body map[string]any, err error) {
+				require.NoError(t, err)
+				assert.Nil(t, sdJwt.KbJwt.AdditionalFields)
+				assert.Len(t, body, 4)
+			},
+		},
+		"WithIat overrides iat in token and struct": {
+			fields: []go_sd_jwt.WithField{go_sd_jwt.WithIat{NowFunc: func() int64 { return 42 }}},
+			validate: func(t *testing.T, sdJwt *go_sd_jwt.SdJwt, body map[string]any, err error) {
+				require.NoError(t, err)
+				assert.Equal(t, float64(42), body["iat"])
+				require.NotNil(t, sdJwt.KbJwt.Iat)
+				assert.Equal(t, int64(42), *sdJwt.KbJwt.Iat)
+				assert.Nil(t, sdJwt.KbJwt.AdditionalFields)
+			},
+		},
+		"surfaced string fields overridden": {
+			fields: []go_sd_jwt.WithField{testField{"aud", "https://other.example.com"}, testField{"nonce", "other-nonce"}},
+			validate: func(t *testing.T, sdJwt *go_sd_jwt.SdJwt, body map[string]any, err error) {
+				require.NoError(t, err)
+				assert.Equal(t, "https://other.example.com", body["aud"])
+				assert.Equal(t, "https://other.example.com", *sdJwt.KbJwt.Aud)
+				assert.Equal(t, "other-nonce", *sdJwt.KbJwt.Nonce)
+			},
+		},
+		"custom fields included": {
+			fields: []go_sd_jwt.WithField{testField{"exp", 100}, testField{"cnf", map[string]any{"kid": "k"}}},
+			validate: func(t *testing.T, sdJwt *go_sd_jwt.SdJwt, body map[string]any, err error) {
+				require.NoError(t, err)
+				assert.Equal(t, float64(100), body["exp"])
+				assert.Equal(t, map[string]any{"exp": float64(100), "cnf": map[string]any{"kid": "k"}}, sdJwt.KbJwt.AdditionalFields)
+			},
+		},
+		"later field with same key wins": {
+			fields: []go_sd_jwt.WithField{testField{"exp", 1}, testField{"exp", 2}},
+			validate: func(t *testing.T, sdJwt *go_sd_jwt.SdJwt, body map[string]any, err error) {
+				require.NoError(t, err)
+				assert.Equal(t, float64(2), body["exp"])
+			},
+		},
+		"invalid iat type rejected": {
+			fields: []go_sd_jwt.WithField{testField{"iat", "not a number"}},
+			validate: func(t *testing.T, sdJwt *go_sd_jwt.SdJwt, body map[string]any, err error) {
+				require.Error(t, err)
+				assert.Nil(t, sdJwt.KbJwt)
+			},
+		},
+		"unmarshallable value rejected": {
+			fields: []go_sd_jwt.WithField{testField{"ch", make(chan int)}},
+			validate: func(t *testing.T, sdJwt *go_sd_jwt.SdJwt, body map[string]any, err error) {
+				require.Error(t, err)
+				assert.Nil(t, sdJwt.KbJwt)
+			},
+		},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			sdJwt, err := go_sd_jwt.New(kbTestToken)
+			require.NoError(t, err)
+			signer, err := jws.GetSigner(jwa.ES256, nil)
+			require.NoError(t, err)
+
+			err = sdJwt.AddKeyBindingJwtWith(signer, crypto.SHA256, signer.Alg().String(), "https://verifier.example.com", "test-nonce", tt.fields...)
+
+			var body map[string]any
+			if err == nil {
+				parts := strings.Split(sdJwt.KbJwt.Token, ".")
+				require.Len(t, parts, 3)
+				b, decodeErr := base64.RawURLEncoding.DecodeString(parts[1])
+				require.NoError(t, decodeErr)
+				require.NoError(t, json.Unmarshal(b, &body))
+			}
+			tt.validate(t, sdJwt, body, err)
+		})
 	}
 }

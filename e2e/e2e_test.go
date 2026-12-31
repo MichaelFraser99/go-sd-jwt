@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"testing"
 
+	"github.com/MichaelFraser99/go-jose/jwa"
 	"github.com/MichaelFraser99/go-jose/jwk"
 	"github.com/MichaelFraser99/go-jose/jws"
 	"github.com/MichaelFraser99/go-jose/model"
@@ -18,7 +19,7 @@ import (
 )
 
 func TestE2E(t *testing.T) {
-	issuerSigner, err := jws.GetSigner(model.RS256, &model.Opts{BitSize: 4096})
+	issuerSigner, err := jws.GetSigner(jwa.RS256, &model.Opts{BitSize: 4096})
 	if err != nil {
 		t.Fatalf("error creating issuer signer: %s", err.Error())
 	}
@@ -27,7 +28,7 @@ func TestE2E(t *testing.T) {
 		t.Fatalf("error creating issuer validator: %s", err.Error())
 	}
 
-	holderSigner, err := jws.GetSigner(model.RS256, &model.Opts{BitSize: 4096})
+	holderSigner, err := jws.GetSigner(jwa.RS256, &model.Opts{BitSize: 4096})
 	if err != nil {
 		t.Fatalf("error creating holder signer: %s", err.Error())
 	}
@@ -575,7 +576,7 @@ func TestE2E(t *testing.T) {
 }
 
 func TestE2E_NoDisclosures(t *testing.T) {
-	issuerSigner, err := jws.GetSigner(model.RS256, &model.Opts{BitSize: 4096})
+	issuerSigner, err := jws.GetSigner(jwa.RS256, &model.Opts{BitSize: 4096})
 	if err != nil {
 		t.Fatalf("error creating issuer signer: %s", err.Error())
 	}
@@ -584,7 +585,7 @@ func TestE2E_NoDisclosures(t *testing.T) {
 		t.Fatalf("error creating issuer validator: %s", err.Error())
 	}
 
-	holderSigner, err := jws.GetSigner(model.RS256, &model.Opts{BitSize: 4096})
+	holderSigner, err := jws.GetSigner(jwa.RS256, &model.Opts{BitSize: 4096})
 	if err != nil {
 		t.Fatalf("error creating holder signer: %s", err.Error())
 	}
@@ -758,7 +759,7 @@ func TestE2E_NoDisclosures(t *testing.T) {
 }
 
 func TestE2E_NoTopLevelSdClaim(t *testing.T) {
-	issuerSigner, err := jws.GetSigner(model.RS256, &model.Opts{BitSize: 4096})
+	issuerSigner, err := jws.GetSigner(jwa.RS256, &model.Opts{BitSize: 4096})
 	if err != nil {
 		t.Fatalf("error creating issuer signer: %s", err.Error())
 	}
@@ -767,7 +768,7 @@ func TestE2E_NoTopLevelSdClaim(t *testing.T) {
 		t.Fatalf("error creating issuer validator: %s", err.Error())
 	}
 
-	holderSigner, err := jws.GetSigner(model.RS256, &model.Opts{BitSize: 4096})
+	holderSigner, err := jws.GetSigner(jwa.RS256, &model.Opts{BitSize: 4096})
 	if err != nil {
 		t.Fatalf("error creating holder signer: %s", err.Error())
 	}

@@ -1,18 +1,21 @@
 package go_sd_jwt
 
 import (
+	"crypto"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/MichaelFraser99/go-jose/jwa"
 	"github.com/MichaelFraser99/go-jose/jwk"
 	"github.com/MichaelFraser99/go-jose/jws"
 	"github.com/MichaelFraser99/go-jose/model"
-	"github.com/MichaelFraser99/go-sd-jwt/v2/internal/utils"
+	e "github.com/MichaelFraser99/go-sd-jwt/v2/internal/error"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -35,7 +38,7 @@ func buildSignedSDJWT(t *testing.T, head, body map[string]any, signer model.Sign
 }
 
 func TestVerify_IssuerSignature(t *testing.T) {
-	signer, err := jws.GetSigner(model.ES256, nil)
+	signer, err := jws.GetSigner(jwa.ES256, nil)
 	require.NoError(t, err)
 
 	head := map[string]any{"alg": "ES256"}
@@ -52,7 +55,7 @@ func TestVerify_IssuerSignature(t *testing.T) {
 	})
 
 	t.Run("wrong key", func(t *testing.T) {
-		otherSigner, err := jws.GetSigner(model.ES256, nil)
+		otherSigner, err := jws.GetSigner(jwa.ES256, nil)
 		require.NoError(t, err)
 		err = sdJwt.Verify(VerificationOptions{IssuerKey: otherSigner.Public()})
 		require.Error(t, err)
@@ -66,7 +69,7 @@ func TestVerify_IssuerSignature(t *testing.T) {
 }
 
 func TestVerify_Expiry(t *testing.T) {
-	signer, err := jws.GetSigner(model.ES256, nil)
+	signer, err := jws.GetSigner(jwa.ES256, nil)
 	require.NoError(t, err)
 
 	head := map[string]any{"alg": "ES256"}
@@ -114,7 +117,7 @@ func TestVerify_Expiry(t *testing.T) {
 }
 
 func TestVerify_NotBefore(t *testing.T) {
-	signer, err := jws.GetSigner(model.ES256, nil)
+	signer, err := jws.GetSigner(jwa.ES256, nil)
 	require.NoError(t, err)
 
 	head := map[string]any{"alg": "ES256"}
@@ -142,9 +145,9 @@ func TestVerify_NotBefore(t *testing.T) {
 }
 
 func TestVerify_KBJwtAudienceAndNonce(t *testing.T) {
-	issuerSigner, err := jws.GetSigner(model.ES256, nil)
+	issuerSigner, err := jws.GetSigner(jwa.ES256, nil)
 	require.NoError(t, err)
-	holderSigner, err := jws.GetSigner(model.ES256, nil)
+	holderSigner, err := jws.GetSigner(jwa.ES256, nil)
 	require.NoError(t, err)
 
 	holderJwk, err := jwk.PublicJwk(holderSigner.Public())
@@ -154,7 +157,7 @@ func TestVerify_KBJwtAudienceAndNonce(t *testing.T) {
 	body := map[string]any{
 		"sub":     "user_42",
 		"_sd_alg": "sha-256",
-		"cnf":    map[string]any{"jwk": *holderJwk},
+		"cnf":     map[string]any{"jwk": *holderJwk},
 	}
 
 	token := buildSignedSDJWT(t, head, body, issuerSigner)
@@ -192,14 +195,14 @@ func TestVerify_KBJwtAudienceAndNonce(t *testing.T) {
 
 	t.Run("matching audience", func(t *testing.T) {
 		err := sdJwtWithKb.Verify(VerificationOptions{
-			ExpectedAudience: utils.Pointer("https://verifier.example.com"),
+			ExpectedAudience: new("https://verifier.example.com"),
 		})
 		assert.NoError(t, err)
 	})
 
 	t.Run("wrong audience", func(t *testing.T) {
 		err := sdJwtWithKb.Verify(VerificationOptions{
-			ExpectedAudience: utils.Pointer("https://wrong.example.com"),
+			ExpectedAudience: new("https://wrong.example.com"),
 		})
 		require.Error(t, err)
 		assert.Equal(t, "invalid token: kb-jwt audience mismatch: expected https://wrong.example.com", err.Error())
@@ -207,14 +210,14 @@ func TestVerify_KBJwtAudienceAndNonce(t *testing.T) {
 
 	t.Run("matching nonce", func(t *testing.T) {
 		err := sdJwtWithKb.Verify(VerificationOptions{
-			ExpectedNonce: utils.Pointer("abc123"),
+			ExpectedNonce: new("abc123"),
 		})
 		assert.NoError(t, err)
 	})
 
 	t.Run("wrong nonce", func(t *testing.T) {
 		err := sdJwtWithKb.Verify(VerificationOptions{
-			ExpectedNonce: utils.Pointer("wrong"),
+			ExpectedNonce: new("wrong"),
 		})
 		require.Error(t, err)
 		assert.Equal(t, "invalid token: kb-jwt nonce mismatch: expected wrong", err.Error())
@@ -231,9 +234,102 @@ func TestVerify_KBJwtAudienceAndNonce(t *testing.T) {
 		err := sdJwtWithKb.Verify(VerificationOptions{
 			IssuerKey:            issuerSigner.Public(),
 			VerifyKBJwtSignature: true,
-			ExpectedAudience:     utils.Pointer("https://verifier.example.com"),
-			ExpectedNonce:        utils.Pointer("abc123"),
+			ExpectedAudience:     new("https://verifier.example.com"),
+			ExpectedNonce:        new("abc123"),
 		})
 		assert.NoError(t, err)
+	})
+}
+
+type claimField struct {
+	key   string
+	value any
+}
+
+func (c claimField) Key() string { return c.key }
+func (c claimField) Value() any  { return c.value }
+
+func TestVerify_KBJwtWithAdditionalFields(t *testing.T) {
+	issuerSigner, err := jws.GetSigner(jwa.ES256, nil)
+	require.NoError(t, err)
+	holderSigner, err := jws.GetSigner(jwa.ES256, nil)
+	require.NoError(t, err)
+	holderJwk, err := jwk.PublicJwk(holderSigner.Public())
+	require.NoError(t, err)
+
+	token := buildSignedSDJWT(t, map[string]any{"alg": "ES256"}, map[string]any{
+		"sub":     "user_42",
+		"_sd_alg": "sha-256",
+		"cnf":     map[string]any{"jwk": *holderJwk},
+	}, issuerSigner)
+	issued, err := New(token)
+	require.NoError(t, err)
+
+	iat := time.Now().Add(-time.Minute).Unix()
+	err = issued.AddKeyBindingJwtWith(holderSigner, crypto.SHA256, holderSigner.Alg().String(), "https://default.example.com", "default-nonce",
+		WithIat{NowFunc: func() int64 { return iat }},
+		claimField{"aud", "https://override.example.com"},
+		claimField{"nonce", "override-nonce"},
+		claimField{"exp", iat + 300},
+		nil,
+	)
+	require.NoError(t, err)
+
+	presented, err := issued.Token()
+	require.NoError(t, err)
+	received, err := New(*presented)
+	require.NoError(t, err)
+	require.NotNil(t, received.KbJwt)
+
+	t.Run("parsed claims match overrides", func(t *testing.T) {
+		assert.Equal(t, iat, *received.KbJwt.Iat)
+		assert.Equal(t, "https://override.example.com", *received.KbJwt.Aud)
+		assert.Equal(t, "override-nonce", *received.KbJwt.Nonce)
+		assert.Equal(t, *issued.KbJwt.SdHash, *received.KbJwt.SdHash)
+		assert.Equal(t, map[string]any{"exp": float64(iat + 300)}, received.KbJwt.AdditionalFields)
+	})
+
+	t.Run("holder and verifier views agree", func(t *testing.T) {
+		assert.Equal(t, *issued.KbJwt.Iat, *received.KbJwt.Iat)
+		assert.Equal(t, *issued.KbJwt.Aud, *received.KbJwt.Aud)
+		assert.Equal(t, *issued.KbJwt.Nonce, *received.KbJwt.Nonce)
+		assert.Equal(t, issued.KbJwt.AdditionalFields, received.KbJwt.AdditionalFields)
+	})
+
+	t.Run("verifies against overridden values", func(t *testing.T) {
+		assert.NoError(t, received.Verify(VerificationOptions{
+			IssuerKey:            issuerSigner.Public(),
+			ExpectedAudience:     new("https://override.example.com"),
+			ExpectedNonce:        new("override-nonce"),
+			VerifyKBJwtSignature: true,
+		}))
+	})
+
+	t.Run("rejects original audience", func(t *testing.T) {
+		assert.ErrorIs(t, received.Verify(VerificationOptions{
+			ExpectedAudience: new("https://default.example.com"),
+		}), e.ErrInvalidToken)
+	})
+
+	t.Run("rejects original nonce", func(t *testing.T) {
+		assert.ErrorIs(t, received.Verify(VerificationOptions{
+			ExpectedNonce: new("default-nonce"),
+		}), e.ErrInvalidToken)
+	})
+
+	t.Run("rejects tampered additional field", func(t *testing.T) {
+		parts := strings.Split(received.KbJwt.Token, ".")
+		body, err := base64.RawURLEncoding.DecodeString(parts[1])
+		require.NoError(t, err)
+		var claims map[string]any
+		require.NoError(t, json.Unmarshal(body, &claims))
+		claims["exp"] = iat + 999999
+		tampered, err := json.Marshal(claims)
+		require.NoError(t, err)
+		parts[1] = base64.RawURLEncoding.EncodeToString(tampered)
+
+		tamperedToken, err := New(strings.TrimSuffix(*presented, received.KbJwt.Token) + strings.Join(parts, "."))
+		require.NoError(t, err)
+		assert.ErrorIs(t, tamperedToken.Verify(VerificationOptions{VerifyKBJwtSignature: true}), e.ErrInvalidToken)
 	})
 }
